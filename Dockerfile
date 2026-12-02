@@ -211,6 +211,25 @@ RUN pip install --no-cache-dir uv
 # ─────────────────────────────────────────────────────────────
 RUN apt-get update && apt-get install -y --no-install-recommends nmap && rm -rf /var/lib/apt/lists/*
 
+# ─────────────────────────────────────────────────────────────
+# Hydra (thc-hydra) — fuerza bruta de credenciales contra servicios
+# de red (ssh, ftp, http-post-form, smb, etc.) para el server MCP de
+# red (net_hydra_attack, pendiente). Repo: https://github.com/vanhauser-thc/thc-hydra
+#
+# A diferencia de Katana/Subfinder/ffuf/httpx/naabu, Hydra NO publica
+# binarios precompilados en GitHub Releases — solo código fuente. Por
+# eso acá se usa el paquete de Debian (igual que Nmap arriba) en vez
+# del patrón "resolver latest por redirect": es una sola línea, sin
+# toolchain de compilación (gcc, libssl-dev, etc.) que sumaría peso y
+# tiempo de build. Si en el futuro hace falta un módulo que la versión
+# de Debian no trae, se puede migrar a compilar desde el repo oficial.
+#
+# El binario NO hace nada por sí solo: queda gateado por NET_ENABLE_HYDRA
+# (default false) en network-mcp_server.py, igual que el resto de las
+# herramientas — ver [[network-mcp-audit]] para la allowlist de targets.
+# ─────────────────────────────────────────────────────────────
+RUN apt-get update && apt-get install -y --no-install-recommends hydra && rm -rf /var/lib/apt/lists/*
+
 # Puerto donde mcp-proxy expone todos los servidores por SSE/HTTP.
 # Referenciado más abajo por EXPOSE y por el ENTRYPOINT — cambiarlo
 # acá alcanza para que ambos usos queden consistentes.

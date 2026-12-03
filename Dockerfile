@@ -166,6 +166,40 @@ RUN NAABU_TAG=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com
     && chmod +x /usr/local/bin/naabu \
     && rm /tmp/naabu.zip
 
+# ─────────────────────────────────────────────────────────────
+# nuclei (ProjectDiscovery) — escaneo de vulnerabilidades basado en
+# templates para el server MCP de red (net_nuclei_scan). Repo:
+# https://github.com/projectdiscovery/nuclei
+#
+# Mismo patrón de resolución de "latest" + asset .zip que
+# Katana/Subfinder/httpx/naabu arriba, verificado contra un release real
+# (se descargó y corrió el binario para confirmar nombre de asset,
+# versión y flags antes de escribir este bloque y el código del server):
+# nuclei_<version>_linux_amd64.zip.
+#
+# PESO: el binario descomprimido pesa ~137MB (bastante más que
+# katana/subfinder/httpx/naabu, que rondan 15-30MB cada uno) — es,
+# de lejos, el más pesado de los binarios de ProjectDiscovery en esta
+# imagen. Evaluado y aceptado a propósito: completa el combo
+# subfinder → httpx → nuclei / katana → nuclei que son justo las
+# otras tools que ya tenía este server.
+#
+# Los templates (nuclei-templates, ~14.600 archivos / ~105MB) NO se
+# hornean en esta imagen — clonarlos en cada build los dejaría
+# desactualizados al toque (nuclei agrega templates constantemente) y
+# sumaría ~105MB más por capa. Se gestionan como volumen montado,
+# mismo criterio que la wordlist de ffuf: network-mcp_server.py corre
+# `nuclei -update-templates` una sola vez, la primera vez que hace
+# falta, contra NET_NUCLEI_TEMPLATES_DIR — hay que montar esa ruta
+# por volumen para que persista entre reinicios del contenedor.
+# ─────────────────────────────────────────────────────────────
+RUN NUCLEI_TAG=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/projectdiscovery/nuclei/releases/latest | grep -oE '[^/]+$') \
+    && NUCLEI_VERSION="${NUCLEI_TAG#v}" \
+    && curl -fsSL -o /tmp/nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/${NUCLEI_TAG}/nuclei_${NUCLEI_VERSION}_linux_amd64.zip" \
+    && unzip /tmp/nuclei.zip -d /usr/local/bin nuclei \
+    && chmod +x /usr/local/bin/nuclei \
+    && rm /tmp/nuclei.zip
+
 # Copiamos SOLO el binario cscli desde la imagen oficial.
 # No pasa por apt/dpkg, no queda vendorizado en este repo:
 # la próxima vez que se reconstruya esta imagen con --pull,

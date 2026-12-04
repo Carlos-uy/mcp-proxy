@@ -92,6 +92,21 @@ RUN SUBFINDER_TAG=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github
     && rm /tmp/subfinder.zip
 
 # ─────────────────────────────────────────────────────────────
+# dnsx — resolución DNS en bulk (ProjectDiscovery), paso intermedio entre
+# Subfinder (encuentra subdominios) y httpx (verifica cuáles tienen HTTP
+# vivo). Nunca se conecta al host en sí, solo consulta un resolver DNS.
+# Repo: https://github.com/projectdiscovery/dnsx
+# Mismo patrón que Katana/Subfinder: resuelve "latest" por el redirect de
+# github.com (no la API, evita su rate limit).
+# ─────────────────────────────────────────────────────────────
+RUN DNSX_TAG=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/projectdiscovery/dnsx/releases/latest | grep -oE '[^/]+$') \
+    && DNSX_VERSION="${DNSX_TAG#v}" \
+    && curl -fsSL -o /tmp/dnsx.zip "https://github.com/projectdiscovery/dnsx/releases/download/${DNSX_TAG}/dnsx_${DNSX_VERSION}_linux_amd64.zip" \
+    && unzip /tmp/dnsx.zip -d /usr/local/bin dnsx \
+    && chmod +x /usr/local/bin/dnsx \
+    && rm /tmp/dnsx.zip
+
+# ─────────────────────────────────────────────────────────────
 # ffuf — fuerza bruta de rutas/archivos para el server MCP de red
 # (net_ffuf_scan). Repo: https://github.com/ffuf/ffuf
 # Flags: https://github.com/ffuf/ffuf/wiki/Usage-and-examples

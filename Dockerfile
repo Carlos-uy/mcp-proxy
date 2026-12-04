@@ -234,6 +234,12 @@ RUN chmod +x /usr/local/bin/cscli
 # se descartó (ver historial) — candidato a sacar si no se usa más.
 RUN pip install --no-cache-dir mcp-proxy mcp-shell-server httpx boto3
 
+# asyncssh: cliente SSH asíncrono, usado por el server MCP propio ssh-mcp
+# (ssh-mcp_server.py) para ejecutar comandos en hosts remotos configurados
+# de antemano — distinto de mcp-shell-server, que solo ejecuta LOCAL y
+# bloquea `ssh` a propósito. Repo: https://github.com/ronf/asyncssh
+RUN pip install --no-cache-dir asyncssh
+
 # aiofiles: escritura asíncrona a disco.
 # yt-dlp es una herramienta de línea de comandos (y librería de Python) que descarga video y audio de sitios como YouTube, Vimeo y decenas de plataformas más.
 # ambas utilizadas actualmente por Mgr-downloader (downloader_mcp.py).

@@ -238,7 +238,12 @@ RUN pip install --no-cache-dir mcp-proxy mcp-shell-server httpx boto3
 # (ssh-mcp_server.py) para ejecutar comandos en hosts remotos configurados
 # de antemano — distinto de mcp-shell-server, que solo ejecuta LOCAL y
 # bloquea `ssh` a propósito. Repo: https://github.com/ronf/asyncssh
-RUN pip install --no-cache-dir asyncssh
+# pyyaml: parseo de los archivos de whitelist de comandos en formato YAML
+# (SSH_HOST_<ALIAS>_ALLOW_COMMANDS_FILE y SSH_ALLOW_COMMANDS_FILE), usados
+# por ssh-mcp_server.py para cargar la lista de comandos permitidos por host
+# desde un archivo en vez de (o además de) la variable de entorno inline.
+# Repo: https://github.com/yaml/pyyaml
+RUN pip install --no-cache-dir asyncssh pyyaml
 
 # aiofiles: escritura asíncrona a disco.
 # yt-dlp es una herramienta de línea de comandos (y librería de Python) que descarga video y audio de sitios como YouTube, Vimeo y decenas de plataformas más.

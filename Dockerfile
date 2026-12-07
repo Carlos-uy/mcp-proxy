@@ -255,6 +255,12 @@ RUN pip install --no-cache-dir aiofiles yt-dlp
 # (links/tablas/imágenes de la página). httpx ya está arriba, no se repite.
 RUN pip install --no-cache-dir trafilatura extruct beautifulsoup4 lxml lxml-html-clean
 
+# pymongo: cliente de MongoDB, usado por el server MCP de SnapOtter
+# (snapotter-mcp_server.py) para leer de la base de LibreChat qué archivo
+# adjuntó el último mensaje con archivos (solo lectura, nunca escribe).
+# Repo: https://github.com/mongodb/mongo-python-driver
+RUN pip install --no-cache-dir pymongo
+
 # uv/uvx: equivalente Python de "npx" — crea entornos efímeros al vuelo
 # para correr paquetes sin instalarlos globalmente. Necesario para
 # cualquier servidor MCP futuro que se invoque como "uvx <paquete>".

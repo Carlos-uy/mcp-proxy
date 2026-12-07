@@ -261,13 +261,6 @@ RUN pip install --no-cache-dir trafilatura extruct beautifulsoup4 lxml lxml-html
 # Repo: https://github.com/mongodb/mongo-python-driver
 RUN pip install --no-cache-dir pymongo
 
-# PyYAML: lo usa el server MCP de SnapOtter (snapotter-mcp_server.py) para
-# leer el OpenAPI de la instancia (/api/v1/openapi.yaml) y reconstruir solo
-# el catálogo de herramientas. Sin esto, la actualización automática del
-# catálogo no funciona (el resto del MCP sí).
-# Repo: https://github.com/yaml/pyyaml
-RUN pip install --no-cache-dir pyyaml
-
 # uv/uvx: equivalente Python de "npx" — crea entornos efímeros al vuelo
 # para correr paquetes sin instalarlos globalmente. Necesario para
 # cualquier servidor MCP futuro que se invoque como "uvx <paquete>".

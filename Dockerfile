@@ -41,6 +41,16 @@ RUN apt-get update \
 && apt-get install -y --no-install-recommends ca-certificates curl unzip xz-utils libstdc++6 libatomic1 git \
 && rm -rf /var/lib/apt/lists/*
 
+# Repositorio oficial de PostgreSQL (PGDG): mantiene "postgresql-client"
+# siempre apuntando a la última versión mayor disponible, necesaria para
+# pg_dump/pg_restore de postgres-mcp_server.py.
+# Fuente: https://www.postgresql.org/download/linux/debian/
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
 # Node.js y npm copiados desde la etapa node-src (imagen oficial, LTS).
 # npx queda como symlink a npm dentro de node_modules, por eso se copian
 # ambos directorios.

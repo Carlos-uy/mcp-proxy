@@ -223,7 +223,9 @@ RUN NUCLEI_TAG=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.co
 # binario Go de ProjectDiscovery se instaló arriba como `httpx-pd` (si no,
 # este pip lo pisaría). No hay conflicto: encode/httpx = /usr/local/bin/httpx
 # + librería; ProjectDiscovery = /usr/local/bin/httpx-pd.
-RUN pip install --no-cache-dir mcp-proxy httpx
+# boto3: SDK de AWS/S3. Se conserva para los MCP que operan sobre
+# almacenamiento compatible con S3 (RustFS), vía endpoint_url propio.
+RUN pip install --no-cache-dir mcp-proxy httpx boto3
 
 # asyncssh: cliente SSH asíncrono, usado por el server MCP propio ssh-mcp
 # (ssh-mcp_server.py) para ejecutar comandos en hosts remotos configurados

@@ -245,6 +245,15 @@ RUN pip install --no-cache-dir mcp-proxy mcp-shell-server httpx boto3
 # Repo: https://github.com/yaml/pyyaml
 RUN pip install --no-cache-dir asyncssh pyyaml
 
+# asyncpg: driver async de PostgreSQL, usado por el server MCP propio postgres-mcp
+# (postgres-mcp_server.py) para conectarse a las bases declaradas en
+# PG_DB_CONFIG_FILE y ejecutar SQL siempre vía Connection.prepare() (protocolo
+# extendido de Postgres), que por diseño rechaza múltiples sentencias en una
+# sola llamada — la defensa central contra inyección de sentencias del server.
+# No depende de libpq: implementa el protocolo de wire de Postgres en C puro.
+# Repo: https://github.com/MagicStack/asyncpg
+RUN pip install --no-cache-dir asyncpg
+
 # aiofiles: escritura asíncrona a disco.
 # yt-dlp es una herramienta de línea de comandos (y librería de Python) que descarga video y audio de sitios como YouTube, Vimeo y decenas de plataformas más.
 # ambas utilizadas actualmente por Mgr-downloader (downloader_mcp.py).

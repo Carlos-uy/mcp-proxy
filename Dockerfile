@@ -1,44 +1,36 @@
 # ─────────────────────────────────────────────────────────────
-# Stage 1: fuente oficial del binario cscli
-# Se toma directo de la imagen que publica crowdsecurity, sin
-# vendorizar ningún .deb en este repo. Cada build "tira" de lo
-# que esté publicado como :latest en ese momento.
-# ─────────────────────────────────────────────────────────────
-FROM crowdsecurity/crowdsec:latest AS crowdsec-src
-
-# ─────────────────────────────────────────────────────────────
-# Stage 1b: Node.js (LTS) tomado de la imagen oficial de Node.
+# Stage 1: Node.js (LTS) tomado de la imagen oficial de Node.
 # Evita descargar el tarball desde nodejs.org durante el build,
 # que era lo que fallaba (exit code 127 en el RUN de Node).
 # ─────────────────────────────────────────────────────────────
 FROM node:lts-slim AS node-src
 
 # ─────────────────────────────────────────────────────────────
-# Stage 2: servidor MCP con transporte SSE
+# Stage 2: gateway de servidores MCP con transporte SSE
 #
-# mcp-shell-server solo habla stdio (no expone red por sí mismo).
-# mcp-proxy es el puente que lo sirve como SSE/HTTP en un puerto,
-# para que LibreChat (u otro cliente) lo alcance por red.
-# No se forkea nada: ambos se instalan como paquetes pip.
+# mcp-proxy es el puente que sirve servidores MCP stdio como SSE/HTTP
+# en un puerto, para que LibreChat (u otro cliente) los alcance por red.
+# Cada servidor se declara por nombre en servers.json. No se forkea
+# nada: todo se instala como paquetes pip/npm o binarios publicados.
 #
-# Nota de procedencia: este Dockerfile NO deriva del oficial de
-# tumf/mcp-shell-server (https://github.com/tumf/mcp-shell-server/
-# blob/main/Dockerfile) — ese solo hace `pip install .` desde su
-# propio código fuente y corre por stdio puro, sin SSE ni soporte
-# para múltiples servidores. Acá se usa el paquete publicado en
-# PyPI como una pieza más de un stack distinto (mcp-proxy + varios
-# servidores nombrados vía servers.json). Ningún bloque de abajo
-# está tomado de ese archivo; es un diseño propio de punta a punta.
+# Nota de procedencia: aunque este repo es un fork de
+# tumf/mcp-shell-server, este Dockerfile NO deriva del original (ese
+# solo hace `pip install .` y corre por stdio puro). Ningún bloque de
+# abajo está tomado de ese archivo; es un diseño propio de punta a
+# punta. La gestión de CrowdSec ya no vive acá: se hace por SSH a
+# través de ssh-mcp, así que esta imagen no incluye cscli ni
+# mcp-shell-server.
 # ─────────────────────────────────────────────────────────────
 FROM python:3.13-slim AS base
 
 WORKDIR /app
 
-# Dependencias mínimas de sistema: ca-certificates, curl, unzip, xz-utils,
+# Dependencias mínimas de sistema: ca-certificates, curl, unzip,
 # libstdc++6 y libatomic1 (runtime de node copiado desde node-src),
-# git (necesario para que uvx instale paquetes desde repositorios git)
+# git (necesario para que uvx instale paquetes desde repositorios git).
+# curl y unzip se usan en los bloques de binarios de ProjectDiscovery/ffuf.
 RUN apt-get update \
-&& apt-get install -y --no-install-recommends ca-certificates curl unzip xz-utils libstdc++6 libatomic1 git \
+&& apt-get install -y --no-install-recommends ca-certificates curl unzip libstdc++6 libatomic1 git \
 && rm -rf /var/lib/apt/lists/*
 
 # Repositorio oficial de PostgreSQL (PGDG): mantiene "postgresql-client"
@@ -77,8 +69,7 @@ RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # siempre es la versión que esté publicada como "latest" en ese
 # momento, no una fija.
 #
-# Usa curl (no wget) porque curl ya se instaló arriba para Node.js —
-# evita sumar una segunda herramienta que hace lo mismo.
+# Usa curl (no wget) para no sumar una segunda herramienta que hace lo mismo.
 # ─────────────────────────────────────────────────────────────
 RUN KATANA_TAG=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/projectdiscovery/katana/releases/latest | grep -oE '[^/]+$') \
     && KATANA_VERSION="${KATANA_TAG#v}" \
@@ -225,29 +216,19 @@ RUN NUCLEI_TAG=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.co
     && chmod +x /usr/local/bin/nuclei \
     && rm /tmp/nuclei.zip
 
-# Copiamos SOLO el binario cscli desde la imagen oficial.
-# No pasa por apt/dpkg, no queda vendorizado en este repo:
-# la próxima vez que se reconstruya esta imagen con --pull,
-# se trae automáticamente la versión que sea "latest" en Docker Hub.
-COPY --from=crowdsec-src /usr/local/bin/cscli /usr/local/bin/cscli
-RUN chmod +x /usr/local/bin/cscli
-
-# mcp-proxy: bridge stdio -> SSE/HTTP
-# mcp-shell-server: ejecuta el comando whitelisteado (cscli) vía stdio
+# mcp-proxy: bridge stdio -> SSE/HTTP, sirve cada servidor de servers.json.
 # httpx: cliente HTTP (librería) usado por el server MCP de Telegram (envío
-# de medios, descargas pinneadas) — repo: https://github.com/encode/httpx.
+# de medios, descargas pinneadas) y por webscraper — repo: https://github.com/encode/httpx.
 # Este pip ADEMÁS instala un console-script /usr/local/bin/httpx; por eso el
 # binario Go de ProjectDiscovery se instaló arriba como `httpx-pd` (si no,
 # este pip lo pisaría). No hay conflicto: encode/httpx = /usr/local/bin/httpx
 # + librería; ProjectDiscovery = /usr/local/bin/httpx-pd.
-# boto3: SDK de AWS/S3, quedó de un intento anterior con RustFS que
-# se descartó (ver historial) — candidato a sacar si no se usa más.
-RUN pip install --no-cache-dir mcp-proxy mcp-shell-server httpx boto3
+RUN pip install --no-cache-dir mcp-proxy httpx
 
 # asyncssh: cliente SSH asíncrono, usado por el server MCP propio ssh-mcp
 # (ssh-mcp_server.py) para ejecutar comandos en hosts remotos configurados
-# de antemano — distinto de mcp-shell-server, que solo ejecuta LOCAL y
-# bloquea `ssh` a propósito. Repo: https://github.com/ronf/asyncssh
+# de antemano (incluida la gestión de CrowdSec vía cscli en el host).
+# Repo: https://github.com/ronf/asyncssh
 # pyyaml: parseo de los archivos de whitelist de comandos en formato YAML
 # (SSH_HOST_<ALIAS>_ALLOW_COMMANDS_FILE y SSH_ALLOW_COMMANDS_FILE), usados
 # por ssh-mcp_server.py para cargar la lista de comandos permitidos por host
@@ -289,8 +270,8 @@ RUN pip install --no-cache-dir uv
 # Nmap — escaneo de puertos/servicios para el server MCP de red.
 # Repo: https://github.com/nmap/nmap · Manual: https://nmap.org/book/man.html
 # Instalado vía apt (Debian empaqueta una versión estable, no "latest"
-# como Katana/cscli arriba — para una versión más nueva habría que
-# compilar desde el repo en vez de usar el paquete de Debian).
+# como los binarios de ProjectDiscovery de arriba — para una versión más
+# nueva habría que compilar desde el repo en vez de usar el paquete de Debian).
 # Modos -sS/-O (privilegiados) además necesitan cap_add: [NET_RAW,
 # NET_ADMIN] en el compose — no alcanza con instalar el binario.
 # ─────────────────────────────────────────────────────────────
@@ -303,7 +284,7 @@ ENV MCP_PORT=8000
 
 # servers.json es el default de fallback horneado en la imagen.
 # En producción se monta por volumen desde la NAS
-# (/DATA/AppData/mcp-crowdsec-gateway/servers.json -> /app/servers.json),
+# (/DATA/AppData/mcp-proxy/servers.json -> /app/servers.json),
 # así que agregar/ajustar servidores o su ALLOW_COMMANDS no requiere
 # rebuild: solo editar el archivo en la NAS y reiniciar el contenedor.
 COPY servers.json /app/servers.json
@@ -316,7 +297,8 @@ EXPOSE 8000
 # mcp-proxy lee servers.json y levanta cada servidor nombrado como
 # subproceso stdio, exponiéndolos por SSE en:
 #   http://0.0.0.0:$MCP_PORT/servers/<nombre>/sse
-# --pass-environment reenvía variables del contenedor a los subprocesos
-# (por ejemplo CROWDSEC_LAPI_URL); el ALLOW_COMMANDS de cada servidor
-# ya viene definido en su propio bloque "env" dentro de servers.json.
+# --pass-environment reenvía las variables del contenedor a los
+# subprocesos (la config de cada servidor, como DB, SSH o red, llega por
+# ahí); lo que sea específico de un servidor puede ir además en su propio
+# bloque "env" dentro de servers.json.
 ENTRYPOINT ["sh", "-c", "mcp-proxy --pass-environment --port=${MCP_PORT} --host=0.0.0.0 --named-server-config /app/servers.json"]

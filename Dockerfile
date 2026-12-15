@@ -257,25 +257,6 @@ RUN pip install --no-cache-dir aiofiles yt-dlp
 # (links/tablas/imágenes de la página). httpx ya está arriba, no se repite.
 RUN pip install --no-cache-dir trafilatura extruct beautifulsoup4 lxml lxml-html-clean
 
-# Soporte de PDF del server WebScraper (texto por página, metadatos, tablas,
-# índice, links y OCR de PDFs escaneados):
-#  - pymupdf: lee PDFs y hace find_tables(). La rueda de PyPI ya trae
-#    Tesseract compilado adentro, así que el OCR no necesita compilar nada.
-#    Licencia: AGPL-3.0 (o comercial de Artifex); para uso propio/interno
-#    no hay problema, pero conviene saberlo si algún día se redistribuye.
-#  - tesseract-ocr + idiomas: archivos de datos del OCR (eng y spa) y el
-#    binario `tesseract`, que PyMuPDF usa para autodetectar la carpeta de
-#    idiomas. Para sumar otro idioma: tesseract-ocr-<código> (p. ej. por, fra).
-# El último comando falla el build si el paquete de español no quedó
-# instalado, en vez de enterarse recién cuando un PDF escaneado sale mal.
-RUN pip install --no-cache-dir "pymupdf>=1.24,<3" \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa \
-    && rm -rf /var/lib/apt/lists/* \
-    && tesseract --list-langs 2>&1 | grep -qx spa \
-    && tesseract --list-langs 2>&1 | grep -qx eng \
-    && python -c "import pymupdf; print('pymupdf', pymupdf.__version__)"
-
 # pymongo: cliente de MongoDB, usado por el server MCP de SnapOtter
 # (snapotter-mcp_server.py) para leer de la base de LibreChat qué archivo
 # adjuntó el último mensaje con archivos (solo lectura, nunca escribe).
